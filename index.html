@@ -350,7 +350,7 @@ main.show{opacity:1}
     </div>
   </div>
   <div class="orn-div reveal d5"><i></i><svg viewBox="0 0 16 16"><use href="#flower"/></svg><i></i></div>
-  <div class="kn reveal d5" style="color:var(--gold-deep);font: size 1.2rem;">॥ TEAM BIGILEEE ॥</div>
+  <div class="kn reveal d5" style="color:var(--gold-deep);font-size:1rem;">॥ TEAM BIGILEEE ॥ X ॥ TEAM KING SIZE ॥ </div>
   <div class="kn reveal d5" style="color:var(--gold-deep);font-size:.95rem">॥ ಶುಭಂ ಭವತು ॥</div>
 </section>
 
@@ -362,12 +362,12 @@ main.show{opacity:1}
   <button id="muteBtn" type="button" aria-label="Mute or unmute"></button>
 </div>
 <div id="toast"></div>
-<audio id="bgm" loop preload="auto"></audio>
+<audio id="bgm" preload="auto"></audio>
 
 <script>
 /* ================= CONFIG ================= */
 var CONFIG = {
-  musicSrc: "music.mp3",          // saved next to this file
+  musicSrc: "music.mp3", // 45-second track, saved next to this file
   morePhotos: [],                 // add more photos here, e.g. ["photo2.jpg", "photo3.jpg"]
   mapLink:  "https://maps.app.goo.gl/Sq1MV5hr6KJqDFCa6",
   venueName:"Sri Sringeri Sharadha Kalyana Mantapa",
@@ -389,16 +389,38 @@ function observe(){
   }
   document.querySelectorAll('.reveal:not(.in),.arch:not(.in),.rule:not(.in),.orn-div:not(.in)').forEach(function(el){ io.observe(el); });
 }
+var invitationOpened = false;
+var musicFinished = false;
+
 $('openBtn').addEventListener('click', function(){
+  if (invitationOpened) return;
+  invitationOpened = true;
+
   document.body.classList.remove('locked');
   $('main').classList.add('show');
   $('welcome').classList.add('open');
   music.classList.add('show');
-  try{ var p = bgm.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}
+
+  // Music starts only after the guest taps the invitation.
+  // It plays once, for a maximum of 45 seconds, and never loops.
+  if (musicOk && !musicFinished) {
+    bgm.currentTime = 0;
+    var p = bgm.play();
+    if (p && p.catch) {
+      p.catch(function(){
+        toast('Tap the music button to play the wedding music');
+      });
+    }
+  }
+
   window.scrollTo(0,0);
   observe();
   setTimeout(function(){ $('welcome').style.display = 'none'; observe(); }, 1400);
-  setTimeout(function(){ if(document.querySelector('.slide .reveal:not(.in)') && window.scrollY === 0 && !document.querySelector('.slide:first-child .reveal.in')) showAll(); }, 3500);
+  setTimeout(function(){
+    if(document.querySelector('.slide .reveal:not(.in)') &&
+       window.scrollY === 0 &&
+       !document.querySelector('.slide:first-child .reveal.in')) showAll();
+  }, 3500);
 });
 
 /* ---- 2. Optional extra photos ---- */
@@ -448,26 +470,108 @@ try{ tick(); setInterval(tick,1000); }catch(e){}
 
 /* ---- 5. Music ---- */
 var tt;
-function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(function(){ t.classList.remove('show'); },3500); }
-bgm.src = CONFIG.musicSrc; bgm.volume = .7;
-bgm.addEventListener('error', function(){ musicOk = false; });
+var MUSIC_LIMIT_SECONDS = 34;
+
+function toast(msg){
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(tt);
+  tt = setTimeout(function(){ t.classList.remove('show'); }, 3500);
+}
+
+bgm.src = CONFIG.musicSrc;
+bgm.volume = .7;
+bgm.loop = false;
+
+bgm.addEventListener('error', function(){
+  musicOk = false;
+  syncUI();
+});
+// Pause music when the guest leaves the invitation tab.
+document.addEventListener('visibilitychange', function() {
+
+  if (document.hidden) {
+    pauseMusicForNavigation();
+  }
+
+});
+// Pause music before opening Directions or Calendar.
+function pauseMusicForNavigation() {
+  if (!bgm.paused) {
+    bgm.pause();
+    syncUI();
+  }
+}
+
+// Capture clicks before the browser follows the external link.
+document.addEventListener('click', function(event) {
+
+  var link = event.target.closest('a.mapLink, #calRec, #calMuh');
+
+  if (link) {
+    pauseMusicForNavigation();
+  }
+
+}, true);
+
 var icons = {
   play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   pause:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
   vol:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>',
   mute:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.4 2.4c.1-.2.1-.4.1-.6zM19 12c0 .9-.2 1.8-.5 2.6l1.5 1.5A9 9 0 0 0 21 12c0-4.3-3-7.9-7-8.8v2.1c2.9.9 5 3.5 5 6.7zM4.3 3L3 4.3 7.7 9H3v6h4l5 5v-6.7l4.3 4.3c-.7.5-1.4.9-2.3 1.2v2.1a9 9 0 0 0 3.6-1.8l2.1 2.1 1.3-1.3L4.3 3zM12 4L9.9 6.1 12 8.2V4z"/></svg>'
 };
+
+function finishMusic(){
+  if (musicFinished) return;
+  musicFinished = true;
+  bgm.pause();
+  try { bgm.currentTime = Math.min(MUSIC_LIMIT_SECONDS, bgm.duration || MUSIC_LIMIT_SECONDS); } catch(e) {}
+  syncUI();
+  toast('A little music for your celebration — thank you for visiting ❤️');
+}
+
 function syncUI(){
   playBtn.innerHTML = bgm.paused ? icons.play : icons.pause;
   muteBtn.innerHTML = bgm.muted ? icons.mute : icons.vol;
+  playBtn.setAttribute('aria-label', musicFinished ? 'Music finished' : (bgm.paused ? 'Play music' : 'Pause music'));
   music.classList.toggle('playing', !bgm.paused);
+  playBtn.disabled = musicFinished || !musicOk;
+  playBtn.style.opacity = (musicFinished || !musicOk) ? '.5' : '1';
 }
-playBtn.addEventListener('click', function(){
-  if(!musicOk){ toast('Music file not found – add music.mp3'); return; }
-  if(bgm.paused){ var p = bgm.play(); if(p && p.catch) p.catch(function(){}); } else { bgm.pause(); }
+
+bgm.addEventListener('timeupdate', function(){
+  if (bgm.currentTime >= MUSIC_LIMIT_SECONDS) finishMusic();
 });
-muteBtn.addEventListener('click', function(){ bgm.muted = !bgm.muted; syncUI(); });
-bgm.addEventListener('play', syncUI); bgm.addEventListener('pause', syncUI);
+
+bgm.addEventListener('ended', function(){
+  finishMusic();
+});
+
+playBtn.addEventListener('click', function(){
+  if (!musicOk) {
+    toast('Music file not found — check music.mp3');
+    return;
+  }
+  if (musicFinished) {
+    toast('The wedding music has already played once');
+    return;
+  }
+  if (bgm.paused) {
+    var p = bgm.play();
+    if (p && p.catch) p.catch(function(){ toast('Your browser could not play the music'); });
+  } else {
+    bgm.pause();
+  }
+});
+
+muteBtn.addEventListener('click', function(){
+  bgm.muted = !bgm.muted;
+  syncUI();
+});
+
+bgm.addEventListener('play', syncUI);
+bgm.addEventListener('pause', syncUI);
 syncUI();
 
 /* ---- 6. Soft drifting gold dust ---- */
